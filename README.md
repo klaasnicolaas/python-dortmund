@@ -17,37 +17,81 @@
 [![Code Coverage][codecov-shield]][codecov-url]
 [![OpenSSF Scorecard][scorecard-shield]][scorecard-url]
 
-Asynchronous Python client for Dortmund.
+Asynchronous Python client for the open datasets of Dortmund (Germany).
 
 ## About
 
-An asynchronous Python 3.13+ client for the [municipal disabled parking dataset](https://open-data.dortmund.de/explore/dataset/fb66-behindertenstellplaetze/), published by Stadt Dortmund, Tiefbauamt under [DL-DE-Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
+Use `dortmund` to retrieve public disabled parking locations from the
+[Open Data Platform of Dortmund][api]. The client handles pagination and
+returns each location with its original source fields and coordinates.
 
 ## Installation
 
-From a checkout, run `uv sync --locked`.
+```bash
+pip install dortmund
+```
 
 ## Datasets
 
-The client explicitly requests `recordid`, selects `zugang='öffentlich'` and orders pages of 100 by ID. Each record retains the raw row and a GeoJSON point in longitude, latitude order. Portal IDs may change after reprocessing. The processing timestamp describes the dataset, not an individual observation. Public access says nothing about occupancy or capacity.
+- [Disabled parking spaces / Behindertenstellplätze][parking] · Stadt Dortmund, Tiefbauamt · [DL-DE-Zero 2.0][licence]
 
-Pass an existing aiohttp session to manage your own connection settings. The client closes only its own session. A complete empty result is valid. Invalid responses, changed processing timestamps or counts, duplicate IDs and totals over `max_records` (1–10,000, default 10,000) raise `DortmundError`. These checks cannot guarantee a transactional snapshot.
+<details>
+<summary>ParkingSpot fields</summary>
 
-### Example
+| Field | Type | Description |
+| :---- | :--- | :---------- |
+| `id` | `str` | Original portal `recordid`, including leading zeros. IDs may change when the city reprocesses the dataset. |
+| `geometry` | `dict` | GeoJSON point with WGS84 coordinates in longitude, latitude order. |
+| `source_attributes` | `dict` | Original row, including `strassenname`, `zugang` and `geo_point_2d`. |
+
+</details>
+
+## Example
 
 ```python
 import asyncio
-from dortmund import StadtDortmund, ParkingType
+
+from dortmund import AccessType, ODPDortmund
 
 
-async def main():
-    async with StadtDortmund() as client:
-        result = await client.parking_collection(parking_type=ParkingType.PUBLIC)
-    print(result.total_count, result.pages_fetched, result.source_version)
+async def main() -> None:
+    """List public disabled parking locations in Dortmund."""
+    async with ODPDortmund() as client:
+        collection = await client.parking_collection(access_type=AccessType.PUBLIC)
+
+    print(f"Found {collection.total_count} locations")
+    for spot in collection.records:
+        longitude, latitude = spot.geometry["coordinates"]
+        print(spot.id, spot.source_attributes.get("strassenname"), longitude, latitude)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
+
+You can also run the [parking example](examples/parking.py) from a checkout.
+
+## Complete parking collection
+
+`parking_collection()` selects public locations (`zugang='öffentlich'`) by
+default. Each point represents a location. The dataset does not report
+capacity or live availability.
+
+The returned `ParkingCollection` contains the list of `ParkingSpot` objects
+in `records`, the reported `total_count`, `pages_fetched` and `source_version`.
+The version is the dataset processing timestamp. Individual observation
+dates are unknown.
+
+The client reads pages of 100 ordered by `recordid` and checks the dataset
+version before and after retrieval. A successful result has `complete=True`,
+even for an empty selection. Set `max_records` to a value from 1 to 10,000
+(default 10,000). Exceeding the limit raises `ODPDortmundError`, as do
+duplicate IDs, invalid records, incomplete pages and changes in count or
+version. Request failures raise `ODPDortmundConnectionError`, a subclass
+of `ODPDortmundError`.
+
+Pass an existing `aiohttp.ClientSession` to `ODPDortmund(session=...)` to
+reuse connections. The client closes only sessions it creates.
 
 ## Contributing
 
@@ -85,8 +129,6 @@ uv sync --locked
 
 _uv creates a project virtual environment in `.venv` and installs the locked dependencies._
 
-Generated packages use `uv_build` for builds. The GPL/LGPL choices use the current SPDX identifiers `GPL-3.0-only` and `LGPL-3.0-only`.
-
 ### Prek
 
 This repository uses the [prek][prek] framework, all changes
@@ -108,12 +150,6 @@ It uses [pytest](https://docs.pytest.org/en/stable/) as the test framework. To r
 
 ```bash
 uv run pytest
-```
-
-To update the [syrupy](https://github.com/tophat/syrupy) snapshot tests:
-
-```bash
-uv run pytest --snapshot-update
 ```
 
 ## License
@@ -141,13 +177,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-<!-- LINKS FROM PLATFORM -->
+[api]: https://open-data.dortmund.de/
+[parking]: https://open-data.dortmund.de/explore/dataset/fb66-behindertenstellplaetze/
+[licence]: https://www.govdata.de/dl-de/zero-2-0
 
 
 <!-- MARKDOWN LINKS & IMAGES -->
 [build-shield]: https://github.com/klaasnicolaas/python-dortmund/actions/workflows/tests.yaml/badge.svg
 [build-url]: https://github.com/klaasnicolaas/python-dortmund/actions/workflows/tests.yaml
-[codecov-shield]: https://codecov.io/gh/klaasnicolaas/python-dortmund/branch/main/graph/badge.svg?token=TOKEN
+[codecov-shield]: https://codecov.io/gh/klaasnicolaas/python-dortmund/branch/main/graph/badge.svg
 [codecov-url]: https://codecov.io/gh/klaasnicolaas/python-dortmund
 [commits-shield]: https://img.shields.io/github/commit-activity/y/klaasnicolaas/python-dortmund.svg
 [commits-url]: https://github.com/klaasnicolaas/python-dortmund/commits/main

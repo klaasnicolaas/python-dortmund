@@ -1,9 +1,9 @@
 """Exceptions for Dortmund."""
 
 
-class DortmundError(Exception):
+class ODPDortmundError(Exception):
     """Generic Dortmund exception."""
 
 
-class DortmundConnectionError(DortmundError):
+class ODPDortmundConnectionError(ODPDortmundError):
     """Dortmund connection exception."""

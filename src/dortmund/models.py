@@ -4,17 +4,17 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Self
 
-from .exceptions import DortmundError
+from .exceptions import ODPDortmundError
 
 
-class ParkingType(StrEnum):
+class AccessType(StrEnum):
     """Supported source access classifications."""
 
     PUBLIC = "öffentlich"
 
 
 @dataclass(frozen=True, slots=True)
-class ParkingRecord:
+class ParkingSpot:
     """Original portal ID, GeoJSON point and unmodified source row."""
 
     id: str
@@ -22,11 +22,11 @@ class ParkingRecord:
     source_attributes: dict[str, Any]
 
     @classmethod
-    def parse(cls, row: dict[str, Any], selection: ParkingType) -> Self:
+    def parse(cls, row: dict[str, Any], selection: AccessType) -> Self:
         """Reject unexpected access, identifiers and malformed positions."""
         if not isinstance(row, dict) or row.get("zugang") != selection.value:
             msg = "Record outside requested access selection"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         identity = row.get("recordid")
         if (
             not isinstance(identity, str)
@@ -34,11 +34,11 @@ class ParkingRecord:
             or identity.strip() != identity
         ):
             msg = "Invalid recordid"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         point = row.get("geo_point_2d")
         if not isinstance(point, dict):
             msg = "Missing geo_point_2d"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         lon, lat = point.get("lon"), point.get("lat")
         if (
             type(lon) not in (int, float)
@@ -47,12 +47,12 @@ class ParkingRecord:
             or not -90 <= lat <= 90
         ):
             msg = "Invalid coordinates"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         if row.get("strassenname") is not None and not isinstance(
             row["strassenname"], str
         ):
             msg = "Invalid strassenname"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         return cls(identity, {"type": "Point", "coordinates": [lon, lat]}, row.copy())
 
 
@@ -60,7 +60,7 @@ class ParkingRecord:
 class ParkingCollection:
     """Evidence for a complete read of the selected records."""
 
-    records: list[ParkingRecord]
+    records: list[ParkingSpot]
     total_count: int
     pages_fetched: int
     source_version: str

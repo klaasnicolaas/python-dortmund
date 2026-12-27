@@ -1,14 +1,14 @@
 """Asynchronous Python client for Dortmund."""
 
-from .dortmund import StadtDortmund
-from .exceptions import DortmundConnectionError, DortmundError
-from .models import ParkingCollection, ParkingRecord, ParkingType
+from .dortmund import ODPDortmund
+from .exceptions import ODPDortmundConnectionError, ODPDortmundError
+from .models import AccessType, ParkingCollection, ParkingSpot
 
 __all__ = [
-    "DortmundConnectionError",
-    "DortmundError",
+    "AccessType",
+    "ODPDortmund",
+    "ODPDortmundConnectionError",
+    "ODPDortmundError",
     "ParkingCollection",
-    "ParkingRecord",
-    "ParkingType",
-    "StadtDortmund",
+    "ParkingSpot",
 ]

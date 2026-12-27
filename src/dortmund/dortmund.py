@@ -5,11 +5,11 @@ from typing import Any, Self
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .const import DATASET, MAX_RECORDS, PAGE_SIZE
-from .exceptions import DortmundConnectionError, DortmundError
-from .models import ParkingCollection, ParkingRecord, ParkingType
+from .exceptions import ODPDortmundConnectionError, ODPDortmundError
+from .models import AccessType, ParkingCollection, ParkingSpot
 
 
-class StadtDortmund:
+class ODPDortmund:
     """Read the city API using an optional caller-owned session."""
 
     def __init__(self, session: ClientSession | None = None) -> None:
@@ -42,10 +42,10 @@ class StadtDortmund:
                 payload = await response.json()
         except (ClientError, TimeoutError, ValueError) as exc:
             msg = "Dortmund request failed"
-            raise DortmundConnectionError(msg) from exc
+            raise ODPDortmundConnectionError(msg) from exc
         if not isinstance(payload, dict):
             msg = "Expected a JSON object"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         return payload
 
     async def _version(self) -> str:
@@ -54,27 +54,27 @@ class StadtDortmund:
             version = metadata["metas"]["default"]["data_processed"]
         except (KeyError, TypeError) as exc:
             msg = "Missing dataset processing time"
-            raise DortmundError(msg) from exc
+            raise ODPDortmundError(msg) from exc
         if not isinstance(version, str) or not version.strip():
             msg = "Invalid dataset processing time"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         return version
 
     async def parking_collection(
         self,
         *,
-        parking_type: ParkingType = ParkingType.PUBLIC,
+        access_type: AccessType = AccessType.PUBLIC,
         max_records: int = MAX_RECORDS,
     ) -> ParkingCollection:
         """Fetch all public points, failing closed on count or revision changes."""
-        if not isinstance(parking_type, ParkingType):
-            msg = "Unsupported parking type"
-            raise DortmundError(msg)
+        if not isinstance(access_type, AccessType):
+            msg = "Unsupported access type"
+            raise ODPDortmundError(msg)
         if type(max_records) is not int or not 1 <= max_records <= MAX_RECORDS:
             msg = "Invalid record ceiling"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         version = await self._version()
-        records: list[ParkingRecord] = []
+        records: list[ParkingSpot] = []
         seen: set[str] = set()
         total = None
         pages = 0
@@ -82,7 +82,7 @@ class StadtDortmund:
             page = await self._get(
                 "/records",
                 select="*,recordid",
-                where=f"zugang='{parking_type.value}'",
+                where=f"zugang='{access_type.value}'",
                 order_by="recordid",
                 limit=PAGE_SIZE,
                 offset=len(records),
@@ -90,26 +90,26 @@ class StadtDortmund:
             count = page.get("total_count")
             if type(count) is not int or not 0 <= count <= max_records:
                 msg = "Invalid or excessive total_count"
-                raise DortmundError(msg)
+                raise ODPDortmundError(msg)
             if total is not None and total != count:
                 msg = "Selection count changed"
-                raise DortmundError(msg)
+                raise ODPDortmundError(msg)
             total = count
             rows = page.get("results")
             if not isinstance(rows, list) or len(rows) != min(
                 PAGE_SIZE, total - len(records)
             ):
                 msg = "Unexpected page size"
-                raise DortmundError(msg)
+                raise ODPDortmundError(msg)
             for row in rows:
-                record = ParkingRecord.parse(row, parking_type)
+                record = ParkingSpot.parse(row, access_type)
                 if record.id in seen:
                     msg = "Duplicate recordid"
-                    raise DortmundError(msg)
+                    raise ODPDortmundError(msg)
                 seen.add(record.id)
                 records.append(record)
             pages += 1
         if await self._version() != version:
             msg = "Dataset changed during collection"
-            raise DortmundError(msg)
+            raise ODPDortmundError(msg)
         return ParkingCollection(records, total, pages, version)
