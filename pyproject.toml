@@ -1,0 +1,12 @@
+[project]
+name = "dortmund"
+version = "0.1.0"
+description = "Async client for Dortmund's public disabled parking data"
+requires-python = ">=3.13"
+readme = "README.md"
+license = "MIT"
+dependencies = ["aiohttp>=3.10.5,<4"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
