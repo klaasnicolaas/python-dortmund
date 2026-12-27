@@ -1,14 +1,11 @@
-"""Public interface for Dortmund open data."""
+"""Asynchronous Python client for Dortmund."""
 
-from .client import (
-    DortmundError,
-    ParkingCollection,
-    ParkingRecord,
-    ParkingType,
-    StadtDortmund,
-)
+from .dortmund import StadtDortmund
+from .exceptions import DortmundConnectionError, DortmundError
+from .models import ParkingCollection, ParkingRecord, ParkingType
 
 __all__ = [
+    "DortmundConnectionError",
     "DortmundError",
     "ParkingCollection",
     "ParkingRecord",
