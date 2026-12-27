@@ -1,0 +1,17 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v3.2.5-276-g052bbc5
+_src_path: gh:klaasnicolaas/pypackage-template
+author_email: hello@student-techlife.com
+author_name: Klaas Schoute
+bluesky_on_release: false
+github_username: klaasnicolaas
+initial_commit: false
+package_name: dortmund
+project_name: Dortmund
+project_short_description: Asynchronous Python client for Dortmund's public disabled
+    parking data
+project_slug: dortmund
+run_uv_sync: true
+setup_prek: false
+software_license: MIT License
+use_community_defaults: true
